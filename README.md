@@ -35,11 +35,25 @@ a hand even when it moves too fast to see.
 | `q` / Esc |               | quit (Python version)                  |
 
 In the browser, **Play 30s** (top left) starts a 30-second round: a big timer counts down with your
-huss count under it, and when time's up it shows how many husses you got.
+huss count under it, and when time's up it shows how many husses you got. A score that makes the
+top 10 can go on the leaderboard with a name.
 
 If it fires too easily, press `]` a couple of times. If you have to flail, press `[`.
 The WRIST SPEED bar shows how fast both arms are swinging sideways together; its white mark is the
 threshold. The status line shows `SHOW BOTH ARMS` when it can't see both of your arms.
+
+## Leaderboard
+
+The top 10 is kept in Firebase Firestore (project `husshusshuss-f2329`; the connection is in
+`web/leaderboard.js`). The start screen shows it, and after a round you can add your name if your
+score makes it. Names are up to 12 letters, numbers, spaces, or `_ . -`.
+
+The rules in `firestore.rules` decide what visitors can do: read the top 10 and add a score
+(1 to 120, the most a 30-second round allows), nothing else. To set them, open the Firebase console,
+go to **Firestore Database → Rules**, paste in `firestore.rules`, and press **Publish**. To remove a
+score, delete it in **Firestore Database → Data → scores**.
+
+If Firebase can't be reached, the game still works; the board just says it's unavailable.
 
 ## Put it online (GitHub Pages)
 
@@ -49,7 +63,7 @@ threshold. The status line shows `SHOW BOTH ARMS` when it can't see both of your
 3. After a minute it's live at https://subhan-lol.github.io/HussHussHuss/. Every push to `main`
    updates it.
 
-The page is `index.html` with `web/app.js` and `web/style.css`. It uses the same `models/` and `sounds/`
+The page is `index.html` with `web/app.js`, `web/leaderboard.js` and `web/style.css`. It uses the same `models/` and `sounds/`
 as the Python version, and loads MediaPipe's web library from the jsDelivr CDN. The camera only works
 over https (GitHub Pages is) or on `localhost`.
 
@@ -81,6 +95,7 @@ python dab_tracking.py --record dab.mp4      # also save what you see (no sound)
 ## Files
 
 - `index.html`, `web/`: the browser version
+- `firestore.rules`: who can read and write the leaderboard
 - `dab_tracking.py`: the Python version: camera, hand and body tracking, swing detection, the HUD and
   the HUSS pops
 - `sounds.py`: plays the hits for the Python version (several can overlap), through Windows'

@@ -39,7 +39,30 @@
       </ul>
       <button id="start" type="button" disabled>Loading trackers…</button>
       <p id="error" role="alert"></p>
-      <p class="fine">Runs entirely in your browser. Your camera video never leaves your device.</p>
+      <h2>Top 10</h2>
+      <ol class="board" id="intro-board"><li class="note">Loading…</li></ol>
+      <p class="fine">Runs entirely in your browser. Your camera video never leaves your device. Only a name and score you choose to submit are saved.</p>
+    </div>
+  </section>
+
+  <section id="results" hidden>
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="results-title">
+      <p class="kicker" id="results-title">Time!</p>
+      <p class="final"><span id="final">0</span> HUSS</p>
+      <p id="rank-msg" aria-live="polite"></p>
+      <form id="submit-form" hidden>
+        <label for="name">Your name</label>
+        <div class="row">
+          <input id="name" name="name" maxlength="12" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="Up to 12 letters">
+          <button type="submit" id="submit">Submit</button>
+        </div>
+      </form>
+      <h2>Top 10</h2>
+      <ol class="board" id="board"></ol>
+      <div class="actions">
+        <button id="again" type="button">▶ Play again</button>
+        <button id="close" type="button">Close</button>
+      </div>
     </div>
   </section>
 

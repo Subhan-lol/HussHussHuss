@@ -44,7 +44,6 @@ const DAB_WINDOW = 0.45;       // s after a swing to hit the dab pose for a full
 const SHOULDER_M = 0.33;       // metres between the shoulder points, for the m/s readout
 const POP_LIFE = 0.75;         // s a HUSS stays on screen
 const ROUND_SECONDS = 30;      // length of a round started with the Play button
-const RESULT_SHOW = 4;         // s the final score stays big on screen
 
 const SIDES = ["Left", "Right"];
 const POSE_ARMS = { Left: [11, 13, 15], Right: [12, 14, 16] }; // shoulder, elbow, wrist
@@ -481,6 +480,7 @@ class DabTracker {
     this.roundPending = false; // Play was pressed: the round starts on the next frame
     this.result = null;        // {count, t} of the last round
     this.onRoundEnd = null;    // called with the score when a round ends
+    this.paused = false;       // no husses (the results card is open)
   }
 
   startRound() { // Play: count the husses in the next ROUND_SECONDS
@@ -579,7 +579,7 @@ class DabTracker {
     this.swing = score;
     // ready again once the swing slows down, or as soon as it swings back the other way
     if (!this.armed && (score < this.threshold * REARM_RATIO || (direction && direction !== this.lastDir))) this.armed = true;
-    if (this.armed && score >= this.threshold && t - this.lastFire >= COOLDOWN) {
+    if (this.armed && !this.paused && score >= this.threshold && t - this.lastFire >= COOLDOWN) {
       this.armed = false;
       this.lastFire = t;
       this.lastDir = direction;
@@ -671,12 +671,6 @@ class DabTracker {
       const secs = Math.ceil(Math.max(0, this.round.end - t));
       bigText(ctx, String(secs), W / 2, 165, 96, secs <= 5 ? AMBER : WHITE); // below the button row
       bigText(ctx, `${this.round.count} HUSS`, W / 2, 245, 48, MINT);
-    } else if (this.result && t - this.result.t < RESULT_SHOW) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, (RESULT_SHOW - (t - this.result.t)) / 0.5);
-      bigText(ctx, "TIME!", W / 2, H / 2 - 85, 80, AMBER);
-      bigText(ctx, `${this.result.count} HUSS`, W / 2, H / 2 + 30, 130, MINT);
-      ctx.restore();
     }
 
     const m = 16;
@@ -718,6 +712,14 @@ const muteBtn = $("mute");
 const roundBox = $("round");
 const playBtn = $("play");
 const scoreEl = $("score");
+const introBoard = $("intro-board");
+const results = $("results");
+const finalEl = $("final");
+const rankMsg = $("rank-msg");
+const submitForm = $("submit-form");
+const nameInput = $("name");
+const submitBtn = $("submit");
+const boardEl = $("board");
 
 const sounds = new SoundBoard();
 let hand = null;
@@ -834,6 +836,7 @@ async function start() {
     playBtn.disabled = false;
     playBtn.textContent = "▶ Play again";
     scoreEl.textContent = `Last: ${count} huss`;
+    showResults(count);
   };
   if (videoUrl && params.get("step") === "1") stepThroughClip();
   else requestAnimationFrame(loop);
@@ -915,14 +918,139 @@ $("easier").addEventListener("click", easier);
 $("harder").addEventListener("click", harder);
 $("reset").addEventListener("click", () => tracker && tracker.reset());
 $("skeleton").addEventListener("click", () => { if (tracker) tracker.showLandmarks = !tracker.showLandmarks; });
-playBtn.addEventListener("click", () => {
+function play() {
   if (!tracker || tracker.round || tracker.roundPending) return;
+  closeResults();
   tracker.startRound();
   playBtn.disabled = true;
   playBtn.textContent = "Playing…";
+}
+playBtn.addEventListener("click", play);
+
+// --- leaderboard -----------------------------------------------------------------
+// Firebase loads on its own, so the game still works if it can't be reached.
+const leaderboard = import("./leaderboard.js");
+const NAME_OK = /^[A-Za-z0-9_.-][A-Za-z0-9 _.-]{0,11}$/; // same as firestore.rules
+const NAME_KEY = "huss-name";
+const TOP = 10;
+let lastScore = 0;
+let resultsShown = 0; // goes up each time the card opens, so a slow answer can't land on a newer one
+
+const timeout = (promise, ms = 10000) => Promise.race([
+  promise,
+  new Promise((_, reject) => setTimeout(() => reject(new Error("timed out")), ms)),
+]);
+
+function note(list, text) {
+  const li = document.createElement("li");
+  li.className = "note";
+  li.textContent = text;
+  list.replaceChildren(li);
+}
+
+function renderBoard(list, top, youId = null) {
+  if (!top.length) return note(list, "No scores yet. Be the first.");
+  list.replaceChildren(...top.map((row, i) => {
+    const li = document.createElement("li");
+    if (row.id === youId) li.className = "you";
+    for (const [cls, text] of [["rank", `${i + 1}.`], ["who", row.name], ["pts", row.score]]) {
+      const span = document.createElement("span");
+      span.className = cls;
+      span.textContent = text;
+      li.append(span);
+    }
+    return li;
+  }));
+}
+
+// Fetch the top 10 and show it in `list`. -> the rows, or null if it can't be reached.
+async function loadBoard(list, youId = null) {
+  try {
+    const top = await timeout(leaderboard.then((lb) => lb.topScores()));
+    renderBoard(list, top, youId);
+    return top;
+  } catch (err) {
+    console.warn("Leaderboard unavailable:", err);
+    note(list, "Leaderboard unavailable right now.");
+    return null;
+  }
+}
+
+const makesTop = (top, score) => score >= 1 && (top.length < TOP || score > top[top.length - 1].score);
+
+async function showResults(count) {
+  const shown = ++resultsShown;
+  lastScore = count;
+  finalEl.textContent = count;
+  submitForm.hidden = true;
+  rankMsg.textContent = count > 0 ? "Checking the leaderboard…" : "No husses that time. Swing both arms the same way, side to side.";
+  note(boardEl, "Loading…");
+  results.hidden = false;
+  if (tracker) tracker.paused = true;
+  $("again").focus();
+
+  const top = await loadBoard(boardEl);
+  if (shown !== resultsShown || results.hidden) return;
+  if (count < 1) return;
+  if (!top) {
+    rankMsg.textContent = "The leaderboard can't be reached right now, so this score can't be saved.";
+  } else if (makesTop(top, count)) {
+    rankMsg.textContent = "That's a top 10 score! Put your name on the board.";
+    nameInput.value = localStorage.getItem(NAME_KEY) || "";
+    submitForm.hidden = false;
+    if (!matchMedia("(pointer: coarse)").matches) nameInput.focus(); // no surprise keyboard on phones
+  } else {
+    rankMsg.textContent = `The top 10 starts at ${top[top.length - 1].score}. Get ${top[top.length - 1].score + 1} to make it.`;
+  }
+}
+
+function closeResults() {
+  results.hidden = true;
+  resultsShown += 1;
+  if (tracker) tracker.paused = false;
+}
+
+submitForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = nameInput.value.replace(/\s+/g, " ").trim();
+  if (!NAME_OK.test(name)) {
+    rankMsg.textContent = "Names are up to 12 letters, numbers, spaces, or _ . -";
+    nameInput.focus();
+    return;
+  }
+  const shown = resultsShown;
+  const score = lastScore;
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Saving…";
+  try {
+    const id = await timeout(leaderboard.then((lb) => lb.submitScore(name, score)));
+    try { localStorage.setItem(NAME_KEY, name); } catch { /* private mode */ }
+    loadBoard(introBoard, id);
+    if (shown !== resultsShown) return;
+    submitForm.hidden = true;
+    rankMsg.textContent = "Saved!";
+    const top = await loadBoard(boardEl, id);
+    const rank = top ? top.findIndex((row) => row.id === id) + 1 : 0;
+    if (rank && shown === resultsShown) rankMsg.textContent = `Saved! You're #${rank} on the board.`;
+  } catch (err) {
+    console.error("Couldn't save the score:", err);
+    if (shown === resultsShown) rankMsg.textContent = "Couldn't save your score. Check your connection and try again.";
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Submit";
+  }
 });
+$("again").addEventListener("click", play);
+$("close").addEventListener("click", closeResults);
+loadBoard(introBoard);
 
 addEventListener("keydown", (e) => {
+  if (!results.hidden && e.key === "Escape") {
+    closeResults();
+    e.preventDefault();
+    return;
+  }
+  if (e.target instanceof HTMLInputElement) return; // typing a name
   if (!tracker || e.ctrlKey || e.metaKey || e.altKey) return;
   switch (e.key.toLowerCase()) {
     case "m": setMuted(!sounds.muted); break;

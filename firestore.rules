@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Firestore rules for the HUSS leaderboard.
+// Paste this into Firebase console -> Firestore Database -> Rules, then Publish.
+//
+// Anyone can read the top 10 and add a score. Nobody can change or delete a
+// score from the page (do that in the Firebase console).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /scores/{id} {
+      // the page asks for the top 10 only
+      allow list: if request.query.limit <= 10;
+
+      // a new score: a short name, a whole number a 30-second round can reach,
+      // and the server's own clock for when it was set
+      allow create: if request.resource.data.keys().hasOnly(['name', 'score', 'at'])
+        && request.resource.data.keys().hasAll(['name', 'score', 'at'])
+        && request.resource.data.name is string
+        && request.resource.data.name.matches('^[A-Za-z0-9_.-][A-Za-z0-9 _.-]{0,11}$')
+        && request.resource.data.score is int
+        && request.resource.data.score >= 1
+        && request.resource.data.score <= 120
+        && request.resource.data.at == request.time;
+
+      allow get, update, delete: if false;
+    }
+  }
+}

@@ -123,6 +123,7 @@ button:disabled { cursor: default; opacity: 0.6; }
   inset: 0;
   display: grid;
   place-items: center;
+  grid-template-columns: minmax(0, 1fr); /* the card fits the screen, however long its text */
   padding: 16px;
   background: rgba(8, 8, 8, 0.6);
   overflow-y: auto;
@@ -196,12 +197,121 @@ kbd {
 .fine {
   margin: 14px 0 0;
   font-size: 12px;
+  line-height: 1.5;
   color: #8a8a8a;
 }
+
+/* leaderboard */
+h2 {
+  margin: 22px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.board {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.board li {
+  display: grid;
+  grid-template-columns: 2.2em 1fr auto;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid #2a2a2a;
+}
+.board li:nth-child(-n+3) .rank { color: var(--amber); }
+.board .rank { color: #8a8a8a; }
+.board .who { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.board .pts { font-weight: 700; color: var(--mint); }
+.board li.you { background: rgba(90, 225, 150, 0.16); border-left: 2px solid var(--mint); }
+.board li.note { display: block; color: #8a8a8a; border-bottom: 0; }
+
+/* after a round */
+#results {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr); /* the card fits the screen, however long its text */
+  padding: 16px;
+  background: rgba(8, 8, 8, 0.55);
+  overflow-y: auto;
+}
+#results[hidden] { display: none; }
+#results .card { width: min(440px, 100%); padding-top: 20px; }
+
+.kicker {
+  margin: 0;
+  font: 40px/1 "Lilita One", "Arial Black", Impact, sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.final {
+  margin: 4px 0 10px;
+  font: 64px/1 "Lilita One", "Arial Black", Impact, sans-serif;
+  color: var(--mint);
+  text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  -webkit-text-stroke: 3px #1d4730;
+  paint-order: stroke fill;
+}
+#rank-msg {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#rank-msg:empty { display: none; }
+
+#submit-form label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #c8c8c8;
+}
+#submit-form .row { display: flex; gap: 8px; }
+#name {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px; /* 16px stops phones zooming in on the box */
+  color: var(--white);
+  background: #111;
+  border: 1px solid var(--border);
+  border-radius: 0;
+}
+#name:focus { outline: 2px solid var(--amber); outline-offset: 0; }
+#submit, #again {
+  padding: 10px 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--mint);
+  color: #0d2416;
+  border-color: var(--mint);
+}
+#submit:hover:not(:disabled), #again:hover { background: #7aeaae; }
+#submit:disabled { background: var(--panel); color: var(--white); border-color: var(--border); }
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+.actions button { flex: 1; padding: 10px 16px; text-transform: uppercase; letter-spacing: 0.06em; }
 
 @media (max-width: 480px) {
   h1 { font-size: 56px; }
   .card { padding: 22px 20px 18px; }
   #controls button { font-size: 11px; padding: 5px 8px; }
   #play { font-size: 12px; padding: 6px 10px; }
+  .final { font-size: 52px; }
+  #again, #close { padding: 10px 6px; font-size: 14px; letter-spacing: 0.02em; }
 }
