@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dab Tracking</title>
+  <meta name="description" content="Swing your arms side to side at your webcam and it goes HUSS.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23181818'/%3E%3Ctext x='32' y='46' font-family='Arial Black,sans-serif' font-size='40' text-anchor='middle' fill='%235ae196'%3EH%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
+  <link rel="stylesheet" href="web/style.css">
+  <script type="module" src="web/app.js"></script>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="view" aria-label="Camera view with hand tracking"></canvas>
+    <div id="controls" hidden>
+      <button id="mute" type="button" aria-pressed="false">Mute</button>
+      <button id="easier" type="button" title="Swings need less speed ( [ )">Easier</button>
+      <button id="harder" type="button" title="Swings need more speed ( ] )">Harder</button>
+      <button id="reset" type="button" title="Reset the counts ( r )">Reset</button>
+      <button id="skeleton" type="button" title="Show the hand and arm skeleton ( l )">Skeleton</button>
+    </div>
+  </main>
+
+  <section id="intro">
+    <div class="card">
+      <h1>HUSS</h1>
+      <p class="lead">Swing both arms side to side and it goes <b>HUSS</b>. Finish in a dab for the big one.</p>
+      <ul>
+        <li>Sit back so your shoulders and both arms are in view.</li>
+        <li>Both arms swing the same way. Raising one hand does nothing.</li>
+        <li>Too easy or too hard? Use Easier / Harder, or the <kbd>[</kbd> <kbd>]</kbd> keys.</li>
+      </ul>
+      <button id="start" type="button" disabled>Loading trackers…</button>
+      <p id="error" role="alert"></p>
+      <p class="fine">Runs entirely in your browser. Your camera video never leaves your device.</p>
+    </div>
+  </section>
+
+  <video id="video" playsinline muted></video>
+</body>
+</html>

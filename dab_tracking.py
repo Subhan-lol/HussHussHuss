@@ -423,6 +423,7 @@ class DabTracker:
         self.best = 0.0
         self.armed = True
         self.last_fire = -10.0
+        self.last_dir = 0          # direction of the last swing
         self.swing = 0.0           # current swing score
         self.meter = 0.0           # same, with a slow fall-off, for the meter
         self.last_swing: Swing | None = None
@@ -514,11 +515,13 @@ class DabTracker:
     def detect(self, t: float) -> None:
         score, direction, speed = swing_score(self.arms["Left"].vel, self.arms["Right"].vel)
         self.swing = score
-        if not self.armed and score < self.threshold * REARM_RATIO:
+        # ready again once the swing slows down, or as soon as it swings back the other way
+        if not self.armed and (score < self.threshold * REARM_RATIO or (direction and direction != self.last_dir)):
             self.armed = True
         if self.armed and score >= self.threshold and t - self.last_fire >= COOLDOWN:
             self.armed = False
             self.last_fire = t
+            self.last_dir = direction
             self.on_swing(t, direction, speed)
         self.check_full_dab(t)
 
@@ -624,7 +627,7 @@ class DabTracker:
             status = ["SHOW BOTH ARMS"]
         if self.sounds.muted:
             status.append("MUTED")
-        status.append(f"SWING {self.threshold:.1f}")
+        status.append(f"SWING {self.threshold:g}")
         status.append("Q TO EXIT")
         label(frame, "  /  ".join(status), m + meter_w + 10, h - m, MINT, scale=0.45, pad=7, anchor="bl")
 
