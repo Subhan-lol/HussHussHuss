@@ -15,7 +15,6 @@ const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/was
 const HAND_MODEL = "models/hand_landmarker.task";
 const POSE_MODEL = "models/pose_landmarker_lite.task";
 const HUSS_FILES = [1, 2, 3, 4, 5, 6].map((i) => `sounds/huss_${i}.wav`);
-const TRIPLE_FILE = "sounds/huss_triple.wav";
 
 const DISPLAY_WIDTH = 1280; // the picture is drawn at this width, then scaled to fit the window
 
@@ -44,6 +43,8 @@ const COAST = 0.4;             // s to keep a hand's box on screen, following th
 const DAB_WINDOW = 0.45;       // s after a swing to hit the dab pose for a full DAB
 const SHOULDER_M = 0.33;       // metres between the shoulder points, for the m/s readout
 const POP_LIFE = 0.75;         // s a HUSS stays on screen
+const ROUND_SECONDS = 30;      // length of a round started with the Play button
+const RESULT_SHOW = 4;         // s the final score stays big on screen
 
 const SIDES = ["Left", "Right"];
 const POSE_ARMS = { Left: [11, 13, 15], Right: [12, 14, 16] }; // shoulder, elbow, wrist
@@ -186,7 +187,6 @@ class SoundBoard {
   constructor() {
     this.ctx = null;
     this.hits = [];
-    this.triple = null;
     this.muted = false;
     this.last = -1;
   }
@@ -204,7 +204,6 @@ class SoundBoard {
       return this.ctx.decodeAudioData(await res.arrayBuffer());
     };
     this.hits = await Promise.all(HUSS_FILES.map(decode));
-    this.triple = await decode(TRIPLE_FILE).catch(() => null);
   }
 
   resume() {
@@ -224,10 +223,6 @@ class SoundBoard {
     const choices = this.hits.map((_, i) => i).filter((i) => i !== this.last);
     this.last = choices[Math.floor(Math.random() * choices.length)];
     this.play(this.hits[this.last]);
-  }
-
-  playTriple() {
-    this.play(this.triple || this.hits[0]);
   }
 }
 
@@ -418,6 +413,25 @@ function drawArm(ctx, arm, t, showLandmarks) {
   }
 }
 
+// Big chunky text (round timer and score), drawn straight onto the picture.
+function bigText(ctx, text, x, y, size, color) {
+  ctx.save();
+  ctx.font = `${size}px ${POP_FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(6, Math.round(size * 0.17));
+  const shadow = Math.max(3, Math.round(size * 0.06));
+  ctx.strokeStyle = ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.strokeText(text, x + shadow, y + shadow);
+  ctx.fillText(text, x + shadow, y + shadow);
+  ctx.strokeStyle = shade(color, 0.32);
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
 function drawMeter(ctx, x, y, w, h, speed, threshold, meterMax) {
   panel(ctx, x, y, w, h, MINT);
   const inner = w - 12;
@@ -462,6 +476,16 @@ class DabTracker {
     this.lastColor = null;
     this.showLandmarks = false;
     this.events = [];
+    this.roundSeconds = ROUND_SECONDS;
+    this.round = null;         // {end, count} while a timed round is on
+    this.roundPending = false; // Play was pressed: the round starts on the next frame
+    this.result = null;        // {count, t} of the last round
+    this.onRoundEnd = null;    // called with the score when a round ends
+  }
+
+  startRound() { // Play: count the husses in the next ROUND_SECONDS
+    this.roundPending = true;
+    this.result = null;
   }
 
   // Which detected hand belongs to which arm -> {Left: pts|null, Right: pts|null}
@@ -538,6 +562,14 @@ class DabTracker {
     }
     for (const name of SIDES) this.arms[name].update(t, matched[name], joints ? joints[name] : null, shoulder);
 
+    if (this.roundPending) {
+      this.round = { end: t + this.roundSeconds, count: 0 };
+      this.roundPending = false;
+    } else if (this.round && t >= this.round.end) {
+      this.result = { count: this.round.count, t };
+      this.round = null;
+      if (this.onRoundEnd) this.onRoundEnd(this.result.count);
+    }
     this.detect(t);
     this.pops = this.pops.filter((p) => p.alive(t));
   }
@@ -565,6 +597,7 @@ class DabTracker {
   onSwing(t, direction, speed) {
     this.best = Math.max(this.best, speed);
     this.half += 1;
+    if (this.round) this.round.count += 1;
     this.sounds.playHuss();
     const side = direction > 0 ? "right" : "left";
     this.log(t, `HALF DAB! ${side} swipe  /  ${speed.toFixed(1)} shoulders/s  /  ~${(speed * SHOULDER_M).toFixed(1)} m/s`);
@@ -597,7 +630,6 @@ class DabTracker {
     swing.countedFull = true;
     this.half = Math.max(0, this.half - 1);
     this.dabs += 1;
-    this.sounds.playTriple();
     this.log(t, "FULL DAB!!");
     const ps = SIDES.map((n) => this.arms[n].pos).filter(Boolean);
     const mx = ps.reduce((a, p) => a + p[0], 0) / ps.length;
@@ -635,6 +667,18 @@ class DabTracker {
     for (const name of SIDES) drawArm(ctx, this.arms[name], t, this.showLandmarks);
     for (const pop of this.pops) pop.draw(ctx, t);
 
+    if (this.round) { // seconds left and husses so far, big enough to read from across the room
+      const secs = Math.ceil(Math.max(0, this.round.end - t));
+      bigText(ctx, String(secs), W / 2, 165, 96, secs <= 5 ? AMBER : WHITE); // below the button row
+      bigText(ctx, `${this.round.count} HUSS`, W / 2, 245, 48, MINT);
+    } else if (this.result && t - this.result.t < RESULT_SHOW) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (RESULT_SHOW - (t - this.result.t)) / 0.5);
+      bigText(ctx, "TIME!", W / 2, H / 2 - 85, 80, AMBER);
+      bigText(ctx, `${this.result.count} HUSS`, W / 2, H / 2 + 30, 130, MINT);
+      ctx.restore();
+    }
+
     const m = 16;
     const [, lh] = label(ctx, "DAB TRACKING", m, m, MINT);
     label(ctx, `DABS ${String(this.dabs).padStart(2, "0")}  /  HALF ${String(this.half).padStart(2, "0")}  /  BEST ${this.best.toFixed(1)} SHOULDERS/S`,
@@ -671,6 +715,9 @@ const startBtn = $("start");
 const errorBox = $("error");
 const controls = $("controls");
 const muteBtn = $("mute");
+const roundBox = $("round");
+const playBtn = $("play");
+const scoreEl = $("score");
 
 const sounds = new SoundBoard();
 let hand = null;
@@ -782,6 +829,12 @@ async function start() {
   window.dab = tracker; // handy for poking at it from the console
   stage.classList.add("running");
   controls.hidden = false;
+  roundBox.hidden = false;
+  tracker.onRoundEnd = (count) => {
+    playBtn.disabled = false;
+    playBtn.textContent = "▶ Play again";
+    scoreEl.textContent = `Last: ${count} huss`;
+  };
   if (videoUrl && params.get("step") === "1") stepThroughClip();
   else requestAnimationFrame(loop);
 }
@@ -862,6 +915,12 @@ $("easier").addEventListener("click", easier);
 $("harder").addEventListener("click", harder);
 $("reset").addEventListener("click", () => tracker && tracker.reset());
 $("skeleton").addEventListener("click", () => { if (tracker) tracker.showLandmarks = !tracker.showLandmarks; });
+playBtn.addEventListener("click", () => {
+  if (!tracker || tracker.round || tracker.roundPending) return;
+  tracker.startRound();
+  playBtn.disabled = true;
+  playBtn.textContent = "Playing…";
+});
 
 addEventListener("keydown", (e) => {
   if (!tracker || e.ctrlKey || e.metaKey || e.altKey) return;

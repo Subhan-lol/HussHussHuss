@@ -15,6 +15,10 @@
 <body>
   <main id="stage">
     <canvas id="view" aria-label="Camera view with hand tracking"></canvas>
+    <div id="round" hidden>
+      <button id="play" type="button" title="30-second round: counts your husses">▶ Play 30s</button>
+      <span id="score" aria-live="polite"></span>
+    </div>
     <div id="controls" hidden>
       <button id="mute" type="button" aria-pressed="false">Mute</button>
       <button id="easier" type="button" title="Swings need less speed ( [ )">Easier</button>

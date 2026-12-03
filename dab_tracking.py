@@ -4,7 +4,7 @@ Works like the app in the sample video:
   - Swing both arms sideways together (a dab swing) -> HALF DAB, one huss.
     Swinging right then left then right... gives a huss every swing.
   - Finish a swing in a real dab (one arm out and up, the other folded across
-    your face) -> full DAB: huss-huss-huss and a big HUSS.
+    your face) -> full DAB: a big HUSS.
   - Raising or lowering a hand does nothing, and neither does one arm moving
     on its own: both arms have to swing the same way.
 
@@ -568,7 +568,6 @@ class DabTracker:
             swing.counted_full = True
             self.half = max(0, self.half - 1)
             self.dabs += 1
-            self.sounds.play_triple()
             self.log(t, "FULL DAB!!")
             xs = [a.pos for a in self.arms.values() if a.pos is not None]
             mx, my = np.mean(xs, axis=0)

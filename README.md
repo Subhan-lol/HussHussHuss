@@ -11,7 +11,7 @@ together, so that's what triggers it here:
 - Both arms swing the same way (left or right): **half dab**, one huss. Swinging right, left, right…
   gives a huss on every swing.
 - Finish a swing in a real dab (one arm out to the side and up, the other folded across your face):
-  **full dab**, a big HUSS and huss-huss-huss.
+  **full dab**, a big HUSS on screen (no extra sound: every swing is one huss).
 - Raising or lowering your hands does nothing. Neither does one arm moving on its own, or your arms
   swinging apart.
 
@@ -33,6 +33,9 @@ a hand even when it moves too fast to see.
 | `[` / `]` | Easier/Harder | swings need less / more speed (±0.25)  |
 | `l`       | Skeleton      | show / hide the hand and arm skeleton  |
 | `q` / Esc |               | quit (Python version)                  |
+
+In the browser, **Play 30s** (top left) starts a 30-second round: a big timer counts down with your
+huss count under it, and when time's up it shows how many husses you got.
 
 If it fires too easily, press `]` a couple of times. If you have to flail, press `[`.
 The WRIST SPEED bar shows how fast both arms are swinging sideways together; its white mark is the
@@ -83,5 +86,4 @@ python dab_tracking.py --record dab.mp4      # also save what you see (no sound)
 - `sounds.py`: plays the hits for the Python version (several can overlap), through Windows'
   low-delay audio path (WASAPI) when it can
 - `models/`: MediaPipe's hand and body pose models, used by both versions
-- `sounds/huss_1-6.wav`: the six husses from `huss-huss-huss.mp3` with its music taken out;
-  `huss_triple.wav` is for full dabs
+- `sounds/huss_1-6.wav`: the six husses from `huss-huss-huss.mp3` with its music taken out

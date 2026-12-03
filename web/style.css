@@ -85,6 +85,38 @@ button:disabled { cursor: default; opacity: 0.6; }
 }
 #mute[aria-pressed="true"] { border-left-color: var(--amber); }
 
+/* Play: a 30-second round, top left under the counters */
+#round {
+  position: absolute;
+  top: 13%;
+  left: 1.25%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#round[hidden] { display: none; }
+#play {
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--mint);
+  color: #0d2416;
+  border-color: var(--mint);
+}
+#play:hover:not(:disabled) { background: #7aeaae; }
+#play:disabled { background: var(--panel); color: var(--white); border-color: var(--border); border-left-color: var(--mint); opacity: 1; }
+#score {
+  padding: 7px 10px;
+  font-size: 13px;
+  text-transform: uppercase;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--amber);
+}
+#score:empty { display: none; }
+
 /* start screen */
 #intro {
   position: fixed;
@@ -171,4 +203,5 @@ kbd {
   h1 { font-size: 56px; }
   .card { padding: 22px 20px 18px; }
   #controls button { font-size: 11px; padding: 5px 8px; }
+  #play { font-size: 12px; padding: 6px 10px; }
 }

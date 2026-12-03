@@ -69,8 +69,6 @@ class SoundBoard:
 
     def __init__(self, directory: Path = SOUNDS_DIR, volume: float = 0.9):
         self.hits = [load_wav(p) for p in sorted(directory.glob("huss_[0-9]*.wav"))]
-        triple = directory / "huss_triple.wav"
-        self.triple = load_wav(triple) if triple.exists() else None
         self.volume = volume
         self.muted = False
         self._voices: list[list] = []  # [samples, position]
@@ -120,10 +118,6 @@ class SoundBoard:
         choices = [i for i in range(len(self.hits)) if i != self._last] or [0]
         self._last = random.choice(choices)
         self._play(self.hits[self._last])
-
-    def play_triple(self) -> None:
-        """Huss-huss-huss, for a full dab."""
-        self._play(self.triple if self.triple is not None else (self.hits[0] if self.hits else None))
 
     def close(self) -> None:
         if self._stream is not None:
